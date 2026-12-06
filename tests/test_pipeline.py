@@ -3,7 +3,11 @@ import pandas as pd
 import pytest
 
 from main import preprocess, train_model, evaluate
+import sys
+from pathlib import Path
 
+ROOT_DIR = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT_DIR))
 
 def minimal_config():
     return {
