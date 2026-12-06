@@ -1,0 +1,13 @@
+flowchart TD
+    A["Исходные данные<br/>features.parquet + churn_truth.csv"] --> B["DVC"]
+    B <--> C["Google Drive remote"]
+    A --> D["Загрузка и объединение"]
+    D --> E["Предобработка<br/>split + scaling"]
+    E --> F["Обучение RandomForest"]
+    F --> G["Оценка<br/>ROC-AUC / F1"]
+    G --> H["Артефакты<br/>model + scaler + metrics"]
+    G --> I["PostgreSQL<br/>pipeline_metrics"]
+    I --> J["Apache Superset"]
+    K["GitHub push / PR"] --> L["GitHub Actions"]
+    L --> M["pytest"]
+    M --> N["Docker build"]
