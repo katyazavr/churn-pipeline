@@ -27,6 +27,8 @@ def preprocess(df, cfg):
     p = cfg["preprocessing"]
     cols = [c for c in df.select_dtypes("number").columns if c not in p["exclude_columns"]]
     X, y = df[cols].fillna(0), df["churned"]
+    if y.nunique() < 2:
+        raise ValueError("Target column 'churned' must contain both classes (0 and 1)")
     X_tr, X_tmp, y_tr, y_tmp = train_test_split(
         X, y, test_size=p["test_size"], random_state=p["random_state"], stratify=y)
     X_val, X_te, y_val, y_te = train_test_split(
@@ -54,19 +56,30 @@ def evaluate(model, X_val, y_val, X_test, y_test):
     return metrics
 
 
+
 def save_artifacts(model, scaler, cols, metrics, cfg):
-    """Сохраняет артефакты. Идемпотентно: старая папка удаляется перед записью."""
+    """Сохраняет артефакты, не удаляя сам каталог."""
     a = cfg["artifacts"]
-    if os.path.exists(a["model_dir"]):
-        shutil.rmtree(a["model_dir"])
-    os.makedirs(a["model_dir"])
+    os.makedirs(a["model_dir"], exist_ok=True)
+
+    for name in os.listdir(a["model_dir"]):
+        path = os.path.join(a["model_dir"], name)
+        if os.path.isfile(path) or os.path.islink(path):
+            os.remove(path)
+        elif os.path.isdir(path):
+            shutil.rmtree(path)
+
     joblib.dump(model, os.path.join(a["model_dir"], a["model_name"]))
     joblib.dump(scaler, os.path.join(a["model_dir"], a["scaler_name"]))
-    with open(os.path.join(a["model_dir"], a["features_name"]), "w") as f:
+
+    with open(os.path.join(a["model_dir"], a["features_name"]), "w", encoding="utf-8") as f:
         json.dump(cols, f, indent=2)
-    with open(os.path.join(a["model_dir"], a["metrics_name"]), "w") as f:
+
+    with open(os.path.join(a["model_dir"], a["metrics_name"]), "w", encoding="utf-8") as f:
         json.dump(metrics, f, indent=2)
+
     logging.info("Артефакты сохранены в %s", a["model_dir"])
+
 
 
 def main(config_path="config.json"):
@@ -82,6 +95,13 @@ def main(config_path="config.json"):
         model = train_model(X_tr, y_tr, cfg)
         metrics = evaluate(model, X_val, y_val, X_te, y_te)
         save_artifacts(model, scaler, cols, metrics, cfg)
+        from metrics_store import persist_metrics
+        persisted = persist_metrics(metrics)
+
+        logging.info(
+            "Метрики записаны в PostgreSQL: %s",
+            persisted
+        )
     except Exception:
         logging.exception("Ошибка в конвейере")
         raise

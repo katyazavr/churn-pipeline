@@ -3,3 +3,6 @@ pandas==3.1.1
 pyarrow==26.0.1
 scikit-learn==1.9.1
 joblib==1.6.0
+dvc[gdrive]
+psycopg2-binary
+pytest
