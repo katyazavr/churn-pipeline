@@ -26,7 +26,7 @@ jobs:
           pip install pytest
 
       - name: Run tests
-        run: pytest -q
+        run: python -m pytest -v
 
       - name: Build Docker image
         run: docker build -t churn-pipeline:${{ github.sha }} .
